@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lịch tuần</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, personal, a pocket planner — nothing but the week.
+   IDEA: a paper week-planner page, ruled by the hour, dashed at the half, hairline at the quarter.
+   PICTURE: the 24h timeline itself, events as solid ink blocks; a red "now" line.
+   COLOUR and TYPE: white paper / near-black at night, ink, one tomato accent; Be Vietnam Pro.
+   LAYOUT: month + week strip on top, timeline fills the screen, quick-add bar at the thumb. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#151515,#f1f1f1);--mut:light-dark(#8a8a8a,#8f8f8f);--ln:light-dark(#e3e3e3,#2b2b2b);--ln2:light-dark(#f3f3f3,#1c1c1c);--acc:#e5482f;--g:8px;--hh:64px;--n:1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.4 'Be Vietnam Pro',system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{padding:calc(env(safe-area-inset-top) + 10px) 12px 4px 16px;display:flex;align-items:center;gap:4px}
+h1{font-size:24px;line-height:1.05;font-weight:700;margin:0;flex:1;letter-spacing:-.01em}
+.ib{min-width:44px;height:44px;border:0;background:none;border-radius:12px;font-size:22px;display:grid;place-items:center;padding:0 8px}
+.ib.t{font-size:14px;font-weight:600}
+.ib:active{background:var(--ln2)}
+.sub{display:flex;align-items:center;gap:10px;padding:0 12px 8px 16px}
+#next{flex:1;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#next b{color:var(--ink);font-weight:600}
+.seg{display:flex;background:var(--ln2);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;padding:7px 14px;border-radius:9px;font-size:14px;color:var(--mut);min-height:36px}
+.seg .on{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
+.strip{display:grid;grid-template-columns:var(--g) repeat(7,minmax(0,1fr));padding:0 8px 6px 0;border-bottom:1px solid var(--ln)}
+.strip button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;border-radius:12px;min-height:60px}
+.strip .w{font-size:13px;color:var(--mut)}
+.strip .d{font-size:17px;font-weight:600;width:34px;height:34px;display:grid;place-items:center;border-radius:50%}
+.strip .today .d,.strip .today .w{color:var(--acc)}
+.strip .sel .d{background:var(--ink);color:var(--bg)}
+.strip .today.sel .d{background:var(--acc);color:#fff}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--mut);opacity:0}
+.has .dot{opacity:1}
+#sc{flex:1;overflow-y:auto;overscroll-behavior:contain;position:relative}
+.grid{display:grid;grid-template-columns:44px minmax(0,1fr);margin:10px 8px 24px 0}
+.gut{position:relative;height:calc(var(--hh)*24)}
+.gut span{position:absolute;right:8px;font-size:13px;color:var(--mut);transform:translateY(-50%);font-variant-numeric:tabular-nums;white-space:nowrap}
+.area{position:relative;height:calc(var(--hh)*24)}
+.lines,.cols{position:absolute;inset:0}
+.hr{height:var(--hh);border-top:1px solid var(--ln);position:relative}
+.hr::after{content:'';position:absolute;left:0;right:0;top:50%;border-top:1px dashed var(--ln)}
+.q .hr{background:linear-gradient(var(--ln2),var(--ln2)) 0 25%/100% 1px no-repeat,linear-gradient(var(--ln2),var(--ln2)) 0 75%/100% 1px no-repeat}
+.lines .hr:last-child{border-bottom:1px solid var(--ln)}
+.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.col{position:relative;border-left:1px solid var(--ln2)}
+.col.td{background:light-dark(#e5482f08,#e5482f10)}
+.ev{position:absolute;border-radius:8px;padding:3px 7px;color:#fff;font-size:13px;line-height:1.25;overflow:hidden;border:1px solid var(--bg);text-align:left;cursor:pointer}
+.ev b{display:block;font-weight:600;overflow-wrap:anywhere}
+.ev small{display:block;font-size:13px;opacity:.85;white-space:nowrap}
+.wk .ev{padding:2px 4px;border-radius:6px}
+.wk .ev small{display:none}
+.now{position:absolute;height:2px;background:var(--acc);pointer-events:none;z-index:3}
+.now::before{content:'';position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.empty{position:absolute;left:12px;right:12px;font-size:14px;color:var(--mut);pointer-events:none}
+form.bar{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--ln);background:var(--bg)}
+.bar input{flex:1;font-size:16px;padding:12px 14px;border-radius:14px;border:1px solid var(--ln);background:var(--ln2);min-height:46px}
+.go{background:var(--ink);color:var(--bg);border:0;border-radius:14px;padding:0 18px;font-weight:600;min-height:46px}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:14px;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .2s,transform .2s;z-index:20}
+#toast.show{opacity:1;transform:none;pointer-events:auto}
+#toast span{flex:1}
+#toast button{border:0;background:none;color:var(--acc);font-weight:600;min-height:36px;padding:0 4px}
+.mask{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;justify-content:center;z-index:30}
+.mask.open{display:flex}
+.sh{background:var(--bg);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.sh h2{margin:0;font-size:18px}
+.sh input,.sh select{width:100%;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid var(--ln);background:var(--ln2);min-height:46px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row .full{grid-column:1/-1}
+.row label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+.sw{display:flex;gap:10px}
+.sw button{width:36px;height:36px;border-radius:50%;border:3px solid var(--bg);outline:2px solid transparent}
+.sw button.on{outline-color:var(--ink)}
+.act{display:flex;gap:8px;align-items:center}
+.act button{min-height:46px;border-radius:12px;padding:0 16px;border:0;background:var(--ln2);font-weight:500}
+.act .del{background:none;color:var(--acc);padding:0 6px}
+.act .go{background:var(--ink);color:var(--bg)}
+#sync{font-size:12px}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="ttl">Lịch</h1>
+  <button class="ib" id="prev" aria-label="Lùi">‹</button>
+  <button class="ib t" id="tdy">Hôm nay</button>
+  <button class="ib" id="nxt" aria-label="Tới">›</button>
+</header>
+<div class="sub">
+  <div id="next">Gõ “thứ 6 17h họp” ở dưới để thêm lịch</div>
+  <div class="seg"><button id="vD" class="on">Ngày</button><button id="vW">Tuần</button></div>
+</div>
+<div class="strip" id="strip"></div>
+<div id="sc"></div>
+<form class="bar" id="bar" autocomplete="off">
+  <input id="inp" placeholder="thứ 6 17h họp nhóm" enterkeyhint="send" aria-label="Thêm lịch nhanh">
+  <button class="go">Thêm</button>
+</form>
+<div id="toast" role="status"><span id="tMsg"></span><button id="tAct" hidden>Hoàn tác</button></div>
+<div class="mask" id="mask">
+  <form class="sh" id="sh">
+    <h2 id="shT">Thêm lịch</h2>
+    <input id="fT" placeholder="Tên lịch" required>
+    <div class="row">
+      <label class="full">Ngày<input type="date" id="fD" required></label>
+      <label>Bắt đầu<select id="fS"></select></label>
+      <label>Kết thúc<select id="fE"></select></label>
+    </div>
+    <div class="sw" id="fC"></div>
+    <div class="act"><button type="button" class="del" id="fDel">Xoá</button><span style="flex:1"></span><button type="button" id="fX">Huỷ</button><button class="go">Lưu</button></div>
+  </form>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pk=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(d,n)=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x};
+const mon=d=>addD(d,-((d.getDay()+6)%7));
+const fT=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DOW=['T2','T3','T4','T5','T6','T7','CN'];
+const DOWL=['Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7','Chủ nhật'];
+const di=d=>(d.getDay()+6)%7;
+const dm=d=>pad(d.getDate())+'/'+pad(d.getMonth()+1);
+const COLORS=['#2f6fe0','#e5482f','#2f9e6a','#d9930d','#4a4f5a'];
+const nowMin=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
+
+/* ---------- storage: private db per user, localStorage as cache/fallback ---------- */
+const LS='lich7.events';
+let events=[];try{events=JSON.parse(localStorage.getItem(LS))||[]}catch(e){}
+let col=null;
+const cache=()=>{try{localStorage.setItem(LS,JSON.stringify(events))}catch(e){}};
+async function save(ev){const i=events.findIndex(e=>e.id===ev.id);if(i>=0)events[i]=ev;else events.push(ev);cache();render();if(col)try{await col.doc(ev.id).set(ev)}catch(e){toast('Lưu trên máy này, chưa đồng bộ được')}}
+async function del(id){events=events.filter(e=>e.id!==id);cache();render();if(col)try{await col.doc(id).delete()}catch(e){}}
+(async()=>{
+  if(!window.claude||!claude.use)return;
+  const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+  if(!db||!user)return;
+  const uid=await user.id();
+  col=db.collection('data/users/'+uid);
+  let first=true;
+  col.onSnapshot(snap=>{
+    const docs=(snap&&snap.docs)||(Array.isArray(snap)?snap:[]);
+    const list=docs.map(d=>{const v=typeof d.data==='function'?d.data():(d.data||d);return v&&{...v,id:v.id||d.id}}).filter(v=>v&&v.date&&typeof v.start==='number');
+    if(first){first=false;if(!list.length&&events.length){events.forEach(e=>col.doc(e.id).set(e).catch(()=>{}));return}}
+    events=list;cache();render();
+  },()=>{});
+})().catch(()=>{});
+
+/* ---------- Vietnamese quick-add parser ---------- */
+function parse(text,now){
+  text=text.normalize('NFC');
+  const strip=s=>s.toLowerCase().split('').map(c=>c==='đ'?'d':(c.normalize('NFD').replace(/[̀-ͯ]/g,'')||' ')[0]).join('');
+  let mask=strip(text);const rem=new Array(text.length).fill(false);
+  const take=(re,fn)=>{const m=re.exec(mask);if(!m)return false;if(fn(m)===false)return false;for(let i=m.index;i<m.index+m[0].length;i++)rem[i]=true;mask=mask.slice(0,m.index)+' '.repeat(m[0].length)+mask.slice(m.index+m[0].length);return true};
+  const P='(sang|trua|chieu|toi|dem)';
+  const T='(\\d{1,2})\\s*(?:gio|h|g|:)(?![a-z])(?:\\s*(\\d{1,2})(?:\\s*(?:phut|p)\\b)?)?(?:\\s*(ruoi)\\b)?(?:\\s*'+P+'\\b)?';
+  const T2='(\\d{1,2})(?:\\s*(?:gio|h|g|:)(?![a-z])(?:\\s*(\\d{1,2}))?)?(?:\\s*(ruoi)\\b)?(?:\\s*'+P+'\\b)?';
+  const hm=(h,m,r,p,ref)=>{h=+h;m=m?+m:0;if(r)m=30;if(h>24||m>59)return null;
+    if(p==='chieu'||p==='toi'){if(h<12)h+=12}else if(p==='dem'){if(h>=6&&h<12)h+=12}else if(p==='trua'){if(h<=3)h+=12}
+    else if(ref!=null&&h*60+m<=ref&&h<12)h+=12;
+    return Math.min(h*60+m,1440)};
+  let start=null,end=null,dur=null;
+  take(/\btrong\s*(\d+(?:[.,]\d+)?)\s*(tieng|gio|h|phut|p)\b/,m=>{const v=parseFloat(m[1].replace(',','.'));dur=/^(p|phut)$/.test(m[2])?v:v*60});
+  take(new RegExp('\\b'+T+'\\s*(?:-|–|~|den|toi)\\s*'+T2),m=>{const s=hm(m[1],m[2],m[3],m[4]);if(s==null)return false;const p2=m[8]||(m[4]&&m[4]!=='sang'?m[4]:null);const e=hm(m[5],m[6],m[7],p2,s);if(e==null)return false;start=s;end=e});
+  if(start==null)take(new RegExp('\\b'+T),m=>{const s=hm(m[1],m[2],m[3],m[4]);if(s==null)return false;start=s});
+  if(dur==null)take(/\b(\d+(?:[.,]\d+)?)\s*tieng\b/,m=>{dur=parseFloat(m[1].replace(',','.'))*60});
+  if(dur==null)take(/\b(\d+)\s*(?:phut|p)\b/,m=>{dur=+m[1]});
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  let date=null,wd=null,wo=0,off=null;
+  take(/\btuan\s*(sau|toi)\b/,()=>{wo=1});
+  take(/\b(?:thu|t)\s*([2-7])\b/,m=>{wd=+m[1]-2});
+  if(wd==null)take(/\bthu\s*(hai|ba|tu|nam|sau|bay)\b/,m=>{wd={hai:0,ba:1,tu:2,nam:3,sau:4,bay:5}[m[1]]});
+  if(wd==null)take(/\b(?:chu\s*nhat|cn)\b/,()=>{wd=6});
+  take(/\b(?:ngay\s*)?(\d{1,2})\s*[\/.]\s*(\d{1,2})(?:\s*[\/.]\s*(\d{2,4}))?\b/,m=>{const d=+m[1],mo=+m[2];if(d<1||d>31||mo<1||mo>12)return false;let y=m[3]?+m[3]:today.getFullYear();if(y<100)y+=2000;date=new Date(y,mo-1,d);if(!m[3]&&date<addD(today,-30))date=new Date(y+1,mo-1,d)});
+  take(/\bhom\s*nay\b/,()=>{off=0});
+  if(off==null)take(/\b(?:ngay\s*kia|mot)\b/,()=>{off=2});
+  if(off==null)take(/\b(?:ngay\s*)?mai\b/,()=>{off=1});
+  if(!date){
+    if(wd!=null){date=addD(mon(today),wo*7+wd);if(!wo&&date<today)date=addD(date,7)}
+    else if(off!=null)date=addD(today,off);
+    else date=wo?addD(mon(today),7):today;
+  }
+  if(start!=null&&end==null)end=start+(dur||60);
+  if(start!=null){end=Math.min(end,1440);if(end<=start)end=Math.min(start+60,1440);if(start>=1440){start=1380;end=1440}}
+  let title=text.split('').map((c,i)=>rem[i]?' ':c).join('').replace(/\s+/g,' ').trim();
+  title=title.replace(/^((lúc|vào lúc|vào|có|luc|vao)\s+)+/i,'').replace(/(\s+(lúc|vào|luc|vao))+$/i,'').replace(/^[,.\-:–\s]+|[,.\-:–\s]+$/g,'').trim();
+  title=title?title[0].toUpperCase()+title.slice(1):'Sự kiện';
+  return{date:key(date),start,end,title,hasTime:start!=null};
+}
+
+/* ---------- state + render ---------- */
+let sel=new Date();sel=new Date(sel.getFullYear(),sel.getMonth(),sel.getDate());
+let view='day';try{view=localStorage.getItem('lich7.view')||'day'}catch(e){}
+const sc=$('sc');
+const pxm=()=>(view==='week'?48:64)/60;
+
+function lay(list){
+  list=[...list].sort((a,b)=>a.start-b.start||b.end-a.end);
+  const out=[];let cl=[],cols=[],mx=-1;
+  const flush=()=>{cl.forEach(x=>x.n=cols.length);out.push(...cl);cl=[];cols=[];mx=-1};
+  for(const e of list){if(cl.length&&e.start>=mx)flush();let c=cols.findIndex(t=>t<=e.start);if(c<0){c=cols.length;cols.push(0)}cols[c]=e.end;cl.push({e,c});mx=Math.max(mx,e.end)}
+  flush();return out;
+}
+
+function render(){
+  const wk=view==='week',r=document.documentElement.style;
+  r.setProperty('--hh',wk?'48px':'64px');r.setProperty('--n',wk?7:1);r.setProperty('--g',wk?'44px':'8px');
+  $('vD').classList.toggle('on',!wk);$('vW').classList.toggle('on',wk);
+  $('ttl').textContent='Tháng '+(sel.getMonth()+1)+', '+sel.getFullYear();
+  const tk=key(new Date()),sk=key(sel),w0=mon(sel),days=[0,1,2,3,4,5,6].map(i=>addD(w0,i));
+  const has=new Set(events.map(e=>e.date));
+  $('strip').innerHTML='<span></span>'+days.map(d=>{const k=key(d);return`<button data-d="${k}" class="${k===tk?'today ':''}${k===sk&&!wk?'sel ':''}${has.has(k)?'has':''}"><span class="w">${DOW[di(d)]}</span><span class="d">${d.getDate()}</span><span class="dot"></span></button>`}).join('');
+  const cols=wk?days:[sel],p=pxm();
+  let lab='';for(let h=1;h<24;h++)lab+=`<span style="top:${h*(wk?48:64)}px">${pad(h)}:00</span>`;
+  let lines='';for(let h=0;h<24;h++)lines+='<div class="hr"></div>';
+  const colHtml=cols.map(d=>{const k=key(d);const evs=lay(events.filter(e=>e.date===k));
+    return`<div class="col${wk&&k===tk?' td':''}" data-d="${k}">`+evs.map(({e,c,n})=>{const h=Math.max((e.end-e.start)*p-2,18);
+      return`<button class="ev" data-id="${esc(e.id)}" style="top:${e.start*p}px;height:${h}px;left:calc(${c/n*100}% + 1px);width:calc(${100/n}% - 3px);background:${COLORS.includes(e.color)?e.color:COLORS[0]}"><b>${esc(e.title)}</b>${h>=36?`<small>${fT(e.start)}–${fT(e.end)}</small>`:''}</button>`}).join('')+'</div>'}).join('');
+  const ti=cols.findIndex(d=>key(d)===tk);
+  const nowHtml=ti>=0?`<div class="now" id="now" style="top:${nowMin()*p}px;left:${ti/cols.length*100}%;width:${100/cols.length}%"></div>`:'';
+  const emptyDay=!wk&&!events.some(e=>e.date===sk);
+  sc.innerHTML=`<div class="grid${wk?' wk':''}"><div class="gut">${lab}</div><div class="area${wk?'':' q'}"><div class="lines">${lines}</div><div class="cols">${colHtml}</div>${nowHtml}${emptyDay?`<div class="empty" style="top:${(Math.max(nowMin(),480))*p+8}px">Trống. Chạm vào một ô giờ để thêm.</div>`:''}</div></div>`;
+  renderNext();
+}
+
+function renderNext(){
+  const n=new Date(),tk=key(n),nm=nowMin();
+  const up=events.filter(e=>e.date>tk||(e.date===tk&&e.end>nm)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.start-b.start)[0];
+  const el=$('next');
+  if(!up){el.textContent='Gõ “thứ 6 17h họp” ở dưới để thêm lịch';return}
+  const d=pk(up.date),live=up.date===tk&&up.start<=nm;
+  const when=live?'Đang diễn ra':(up.date===tk?'Hôm nay':up.date===key(addD(n,1))?'Mai':DOW[di(d)]+' '+dm(d))+' '+fT(up.start);
+  el.innerHTML='Tiếp theo · <b></b> · '+esc(when);el.querySelector('b').textContent=up.title;
+}
+
+const scrollTo=m=>{sc.scrollTop=Math.max(0,(m-60)*pxm())};
+
+/* ---------- toast ---------- */
+let tT;
+function toast(msg,act){$('tMsg').textContent=msg;const b=$('tAct');b.hidden=!act;b.onclick=()=>{act&&act();$('toast').classList.remove('show')};$('toast').classList.add('show');clearTimeout(tT);tT=setTimeout(()=>$('toast').classList.remove('show'),act?6000:3500)}
+
+/* ---------- editor sheet ---------- */
+let cur=null,cc=COLORS[0];
+function opts(s,from,to,val){let h='';const set=new Set();for(let m=from;m<=to;m+=15)set.add(m);if(val!=null)set.add(val);[...set].sort((a,b)=>a-b).forEach(m=>h+=`<option value="${m}">${fT(m)}</option>`);s.innerHTML=h;if(val!=null)s.value=val}
+function openEdit(ev){
+  cur=ev;cc=ev.color||COLORS[0];
+  $('shT').textContent=ev.id?'Sửa lịch':'Thêm lịch';$('fT').value=ev.title||'';$('fD').value=ev.date;
+  opts($('fS'),0,1425,ev.start);opts($('fE'),15,1440,ev.end);$('fDel').hidden=!ev.id;
+  $('fC').innerHTML=COLORS.map(c=>`<button type="button" data-c="${c}" style="background:${c}" class="${c===cc?'on':''}" aria-label="Màu"></button>`).join('');
+  $('mask').classList.add('open');if(!ev.title)setTimeout(()=>$('fT').focus(),50);
+}
+const closeEdit=()=>{$('mask').classList.remove('open');cur=null};
+$('fC').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;cc=b.dataset.c;[...$('fC').children].forEach(x=>x.classList.toggle('on',x===b))};
+$('fS').onchange=()=>{const s=+$('fS').value,e=+$('fE').value;if(e<=s)opts($('fE'),15,1440,Math.min(s+60,1440))};
+$('fX').onclick=closeEdit;
+$('mask').onclick=e=>{if(e.target===$('mask'))closeEdit()};
+$('fDel').onclick=()=>{const old=cur;del(old.id);closeEdit();toast('Đã xoá “'+old.title+'”',()=>save(old))};
+$('sh').onsubmit=e=>{e.preventDefault();const s=+$('fS').value;let en=+$('fE').value;if(en<=s)en=Math.min(s+15,1440);
+  const ev={...cur,id:cur.id||newId(),title:$('fT').value.trim()||'Sự kiện',date:$('fD').value||cur.date,start:s,end:en,color:cc};
+  closeEdit();sel=pk(ev.date);save(ev)};
+const newId=()=>'ev_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ---------- quick add ("thứ 6 17h họp") ---------- */
+$('bar').onsubmit=e=>{e.preventDefault();const t=$('inp').value.trim();if(!t)return;
+  const r=parse(t,new Date());$('inp').value='';$('inp').blur();
+  if(!r.hasTime){const s=Math.min((new Date().getHours()+1)*60,1380);openEdit({date:r.date,start:s,end:s+60,title:r.title});toast('Chưa thấy giờ — chọn giờ rồi bấm Lưu');return}
+  const ev={id:newId(),title:r.title,date:r.date,start:r.start,end:r.end,color:COLORS[0]};
+  sel=pk(ev.date);save(ev);scrollTo(ev.start);
+  const d=pk(ev.date);
+  toast('Đã thêm “'+ev.title+'” — '+DOWL[di(d)]+' '+dm(d)+', '+fT(ev.start)+'–'+fT(ev.end),()=>del(ev.id));
+};
+
+/* ---------- navigation ---------- */
+const step=n=>{sel=addD(sel,view==='week'?n*7:n);render()};
+$('prev').onclick=()=>step(-1);$('nxt').onclick=()=>step(1);
+$('tdy').onclick=()=>{sel=addD(new Date(),0);render();scrollTo(nowMin())};
+const setView=v=>{const f=sc.scrollTop/pxm();view=v;try{localStorage.setItem('lich7.view',v)}catch(e){}render();sc.scrollTop=f*pxm()};
+$('vD').onclick=()=>setView('day');$('vW').onclick=()=>setView('week');
+$('strip').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;sel=pk(b.dataset.d);if(view==='week')setView('day');else render()};
+sc.onclick=e=>{const ev=e.target.closest('.ev');if(ev){const x=events.find(v=>v.id===ev.dataset.id);if(x)openEdit({...x});return}
+  const c=e.target.closest('.col');if(!c)return;const y=e.clientY-c.getBoundingClientRect().top;const m=Math.min(Math.floor(y/pxm()/15)*15,1425);
+  if(view==='week'){sel=pk(c.dataset.d);}
+  openEdit({date:c.dataset.d,start:m,end:Math.min(m+60,1440)})};
+let tx=0,ty=0;
+sc.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+sc.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))step(dx<0?1:-1)},{passive:true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeEdit()});
+setInterval(()=>{const n=$('now');if(n)n.style.top=nowMin()*pxm()+'px';renderNext()},60000);
+
+render();scrollTo(nowMin());
+}
+</script>
+</body>
+</html>
